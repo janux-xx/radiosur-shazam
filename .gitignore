@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+*.log
+work/*
+!work/.gitkeep
+publish/*
+!publish/.gitkeep
+*.mp3
+*.wav
+*.bak
+*.orig
+*.ORIG
+.DS_Store

@@ -1,0 +1,15 @@
+services:
+  radiosur-shazam:
+    build: .
+    image: radiosur-shazam:latest
+    container_name: radiosur-shazam
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      FFMPEG_EXE: /usr/bin/ffmpeg
+      WORK_DIR: /work
+      PUBLIC_DIR: /publish
+    volumes:
+      - ./work:/work
+      - ./publish:/publish

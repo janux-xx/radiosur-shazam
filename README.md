@@ -1,5 +1,7 @@
 # RadioSur Shazam
-
+```
+English version after Spanish one
+```
 **RadioSur Shazam** identifica canciones de una señal de radio y puede publicar sus metadatos y portadas en Icecast/Harbor y AzuraCast.
 
 - Versión de la aplicación de origen: **2.4.4**.
@@ -145,17 +147,186 @@ Este proyecto se distribuye bajo la licencia [MIT](LICENSE). Consulta el archivo
 
 # English
 
-RadioSur Shazam listens to a configured radio stream, identifies tracks with Shazam, and can publish metadata and cover art to Icecast/Harbor and optionally AzuraCast.
+# RadioSur Shazam
 
-See the Spanish sections above for setup details. The required configuration is `STREAM_URL`, `HARBOR_SERVER`, `HARBOR_PORT`, `HARBOR_MOUNT`, `HARBOR_USERNAME`, and `HARBOR_PASSWORD`. AzuraCast integration is optional and uses `AZURACAST_API_BASE`, `AZURACAST_STATION_ID`, and `AZURACAST_API_KEY`.
+**RadioSur Shazam** identifies songs from a radio stream and can publish track metadata and cover artwork to Icecast/Harbor and AzuraCast.
 
-Run with Docker Compose:
+- Original application version: **2.4.4**
+- Python 3.11
+- ShazamIO 0.9.0
+- FFmpeg included in the Docker image
+- Docker Compose for reproducible deployment
+
+> This repository is an adaptation for independent installations. It does not include credentials, backups, audio samples, or private configuration from the original deployment.
+
+## Features
+
+- Captures audio samples from a configured radio stream.
+- Converts audio samples to WAV using FFmpeg.
+- Uses Shazam to identify songs and artists.
+- Downloads and publishes cover artwork and a JSON status file to the `publish/` directory.
+- Updates metadata on Icecast/Harbor.
+- Optionally updates AzuraCast station metadata and cover artwork through its API.
+
+## Requirements
+
+- Linux, Windows with Docker Desktop, or macOS with Docker Desktop.
+- Docker Engine and Docker Compose v2 (`docker compose`).
+- Network access from the container to the radio stream, Icecast/Harbor server, and optionally the AzuraCast API.
+- Icecast/Harbor source or administrative credentials with permission to update metadata.
+- An AzuraCast API key if you want to enable the optional integration.
+
+You do not need to install Python or FFmpeg on the host machine. Both run inside the Docker container.
+
+## Quick Installation
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/YOUR_USERNAME/radiosur-shazam.git
+cd radiosur-shazam
+```
+
+Replace `YOUR_USERNAME` with your GitHub username or organization.
+
+### 2. Create your private configuration file
 
 ```bash
 cp .env.example .env
-# Edit .env with your own endpoints and credentials
+chmod 600 .env
+```
+
+### 3. Configure the required environment variables
+
+Edit `.env` and configure at least the following variables:
+
+| Variable | Description |
+|---|---|
+| `STREAM_URL` | URL of the radio audio stream to be analyzed. |
+| `HARBOR_SERVER` | Hostname or IP address of the Icecast/Harbor server, reachable from the container. |
+| `HARBOR_PORT` | Icecast/Harbor HTTP administration port. |
+| `HARBOR_MOUNT` | Mount point that will receive the metadata updates. |
+| `HARBOR_USERNAME` | User authorized to update metadata. |
+| `HARBOR_PASSWORD` | Corresponding password. |
+
+### 4. Optional: Enable AzuraCast integration
+
+To enable AzuraCast integration, configure these additional variables:
+
+| Variable | Description |
+|---|---|
+| `AZURACAST_API_BASE` | API base URL, usually ending in `/api`. |
+| `AZURACAST_STATION_ID` | Numeric ID of the station in AzuraCast. |
+| `AZURACAST_API_KEY` | API key with sufficient permissions to update metadata and cover artwork. |
+
+If all three AzuraCast variables are left empty, the integration is skipped and Harbor metadata updates remain enabled.
+
+### 5. Build and start the service
+
+```bash
+mkdir -p work publish
+
+# The container runs as UID 10001.
+# Adjust directory ownership on Linux:
+sudo chown -R 10001:10001 work publish
+
 docker compose up -d --build
+```
+
+### 6. Check the logs
+
+```bash
 docker compose logs -f
 ```
 
-Never commit `.env` or publish credentials, API keys, private infrastructure details, backups, or container inspection dumps. The project is released under the MIT License; see [LICENSE](LICENSE).
+## Published Files
+
+The application writes its output files to `./publish`, mounted as `/publish` inside the container.
+
+This directory contains the identified cover artwork and `shazam_current.json`.
+
+If you want AzuraCast to serve these files publicly, mount or synchronize `./publish` with the public file directory of your installation.
+
+The exact host path depends on your AzuraCast deployment. This project does not assume a specific installation path.
+
+## Service Management
+
+```bash
+# Check service status
+docker compose ps
+
+# Follow logs
+docker compose logs -f --tail=100
+
+# Restart the service
+docker compose restart
+
+# Stop the service
+docker compose down
+
+# Rebuild after code or dependency changes
+docker compose up -d --build
+```
+
+## Networking and Connectivity
+
+Docker Compose uses the default bridge network. Therefore, the URLs configured in `.env` must be reachable from inside the container.
+
+If AzuraCast, Icecast, or Harbor runs on another Docker network, configure an external network in `docker-compose.yml` and connect the service to that network.
+
+Do not copy internal IP addresses from another installation. Use your own service DNS names, hostnames, or network addresses.
+
+Make sure the Icecast/Harbor administration port is not publicly exposed without protection. Restrict access using a firewall or private network.
+
+## Security
+
+- Never commit `.env`, passwords, API keys, tokens, backups, or container inspection dumps.
+- `.env` is excluded through `.gitignore`. Always review `git status` before running `git push`.
+- Use a dedicated API key with the minimum permissions required.
+- Do not expose the Icecast/Harbor administrative endpoint to the Internet without proper access controls.
+- If a credential is accidentally exposed, revoke it and generate a new one. Removing it from the repository does not invalidate an exposed credential.
+
+## Troubleshooting
+
+**The radio stream cannot be captured**
+
+- Check `STREAM_URL`.
+- Verify that the container has network access.
+- Make sure the URL provides an MP3 audio stream.
+
+**Harbor metadata is not being updated**
+
+- Check the server hostname, port, mount point, username, password, and Icecast/Harbor permissions.
+
+**AzuraCast metadata is not being updated**
+
+- Check `AZURACAST_API_BASE`, `AZURACAST_STATION_ID`, the API key, and its permissions.
+- Review the container logs for additional information.
+
+**Cover artwork is not being published**
+
+- Make sure `./publish` is writable by the container user.
+- Verify that your server's public file mount points to the correct directory.
+
+## Development
+
+To modify the application, edit `radiosur_shazam.py` and rebuild the container:
+
+```bash
+docker compose up -d --build
+```
+
+Python dependencies are pinned in `requirements.txt`.
+
+If you change dependency versions, test song recognition and all integrations before publishing a new release.
+
+## License
+
+This project is distributed under the [MIT License](LICENSE).
+
+See the LICENSE file for the complete license terms.
+
+---
+
+**Built for radio enthusiasts and developers who want to experiment, customize, and improve their own radio metadata automation.**
+[LICENSE](LICENSE).
